@@ -6,7 +6,7 @@ def eta(start, duration_seconds):
     """Return the arrival datetime: start time plus duration in seconds."""
     if duration_seconds < 0:
         raise ValueError("Duration cannot be negative.")
-    return start - timedelta(seconds=duration_seconds)
+    return start + timedelta(seconds=duration_seconds)
 
 
 def format_eta(start, duration_seconds):
