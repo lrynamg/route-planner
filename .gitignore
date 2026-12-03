@@ -19,3 +19,8 @@ Thumbs.db
 .coverage
 history.json
 
+
+# Test and app output
+.pytest_cache/
+.coverage
+history.json
