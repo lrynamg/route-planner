@@ -33,3 +33,15 @@ def test_format_history_empty_message():
 def test_format_history_shows_trip():
     text = format_history([{"start": "A", "end": "B", "vehicle": "car"}])
     assert "A -> B" in text
+
+
+def test_save_trip_adds_timestamp(tmp_path):
+    f = tmp_path / "history.json"
+    saved = save_trip(f, {"start": "A", "end": "B"})
+    assert "saved_at" in saved
+
+
+def test_file_with_wrong_format_returns_empty_list(tmp_path):
+    f = tmp_path / "history.json"
+    f.write_text('{"not": "a list"}')
+    assert load_trips(f) == []
