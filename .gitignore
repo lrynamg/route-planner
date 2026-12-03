@@ -13,3 +13,8 @@ config.py
 .idea/
 .DS_Store
 Thumbs.db
+
+# Test and app output
+.pytest_cache/
+.coverage
+history.json
