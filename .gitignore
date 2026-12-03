@@ -15,11 +15,6 @@ config.py
 Thumbs.db
 
 
-.pytest_cache/
-.coverage
-history.json
-
-
 # Test and app output
 .pytest_cache/
 .coverage
