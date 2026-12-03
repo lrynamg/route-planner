@@ -10,7 +10,9 @@ Public functions (main.py relies on these; tell the team before changing them):
   get_route(orig, dest, vehicle, key) -> (path, None) or (None, error_message)
                                     orig and dest are (lat, lng, name) tuples
                                     path is the "paths"[0] dict of the reply
-  PROFILES                       -> ["car", "bike", "foot"]
+  get_multi_route(points, vehicle, key) -> same as get_route, for a list of
+                                    2 to MAX_POINTS (lat, lng, name) tuples
+  PROFILES                      -> ["car", "bike", "foot"]
 
 Errors are shown with utils.print_error. A rejected API key (401/403) ends
 the program with exit code 1, because re-typing input cannot fix it.
@@ -27,6 +29,7 @@ GEOCODE_URL = "https://graphhopper.com/api/1/geocode?"
 ROUTE_URL = "https://graphhopper.com/api/1/route?"
 PROFILES = ["car", "bike", "foot"]
 TIMEOUT_SECONDS = 10
+MAX_POINTS = 5  # start + up to 3 stops + destination (check your Graphhopper plan's limit)
 
 MAX_LOCATION_LENGTH = 100
 BAD_LOCATION_CHARS = set("<>{}|\\^`")
@@ -123,26 +126,8 @@ def geocoding(location, key):
     return json_status, lat, lng, new_loc
 
 
-def get_route(orig, dest, vehicle, key):
-    """
-    Request a route with the Graphhopper Routing API.
-
-    orig and dest are (lat, lng, name) tuples. Returns (path, None) on
-    success, where path is the "paths"[0] dictionary of the reply, or
-    (None, error_message) on failure.
-    """
-    if (orig[0], orig[1]) == (dest[0], dest[1]):
-        return None, "The starting location and destination are the same place."
-
-    query = [
-        ("key", key),
-        ("vehicle", vehicle),
-        ("point", "{0},{1}".format(orig[0], orig[1])),
-        ("point", "{0},{1}".format(dest[0], dest[1])),
-    ]
-    paths_url = ROUTE_URL + urllib.parse.urlencode(query)
-    paths_status, paths_data = get_json(paths_url)
-
+def _read_route_reply(paths_status, paths_data):
+    """Turn a routing reply into (path, None) or (None, error_message)."""
     if paths_status in (401, 403):
         print_error("Graphhopper rejected the API key (status {0}). "
                     "Check your GRAPHHOPPER_KEY value.".format(paths_status))
@@ -160,3 +145,38 @@ def get_route(orig, dest, vehicle, key):
     if not paths or "distance" not in paths[0] or "time" not in paths[0]:
         return None, "No route was returned for these locations."
     return paths[0], None
+
+
+def get_route(orig, dest, vehicle, key):
+    """
+    Request a route between two places with the Graphhopper Routing API.
+
+    orig and dest are (lat, lng, name) tuples. Returns (path, None) on
+    success or (None, error_message) on failure.
+    """
+    return get_multi_route([orig, dest], vehicle, key)
+
+
+def get_multi_route(points, vehicle, key):
+    """
+    Request one route through several places with the Graphhopper Routing API.
+
+    points is a list of (lat, lng, name) tuples: the start, any stops, and the
+    destination. Returns (path, None) on success or (None, error_message).
+    """
+    if len(points) < 2:
+        return None, "A route needs at least a starting location and a destination."
+    if len(points) > MAX_POINTS:
+        return None, "Too many locations (maximum {0}, including the start and " \
+                     "destination).".format(MAX_POINTS)
+    for first, second in zip(points, points[1:]):
+        if (first[0], first[1]) == (second[0], second[1]):
+            if len(points) == 2:
+                return None, "The starting location and destination are the same place."
+            return None, "Two locations in a row are the same place: {0}.".format(first[2])
+
+    query = [("key", key), ("vehicle", vehicle)]
+    query += [("point", "{0},{1}".format(p[0], p[1])) for p in points]
+    paths_url = ROUTE_URL + urllib.parse.urlencode(query)
+    paths_status, paths_data = get_json(paths_url)
+    return _read_route_reply(paths_status, paths_data)
