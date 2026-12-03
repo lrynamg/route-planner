@@ -14,6 +14,7 @@ config.py
 .DS_Store
 Thumbs.db
 
+
 # Test and app output
 .pytest_cache/
 .coverage
